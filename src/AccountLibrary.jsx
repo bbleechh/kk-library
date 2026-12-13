@@ -133,40 +133,19 @@ function PersonalDetails({ book, onSave, onClose }) {
           <label className="shelf-field">
             Chapter count
             <input
+              key={`${book.book_id}:${book.chapter_count ?? ''}`}
               type="number"
               min="0"
               step="1"
-              value={book.chapter_count ?? ''}
+              defaultValue={book.chapter_count ?? ''}
               placeholder="Not researched"
               onBlur={(event) => {
-                const value = event.target.value
-                const chapterCount = value === '' ? null : Number(value)
-                if (chapterCount !== book.chapter_count)
-                  onSave(book, { chapter_count: chapterCount })
+                const rawValue = event.currentTarget.value
+                const value = rawValue === '' ? null : Number(rawValue)
+                if (value !== null && (!Number.isInteger(value) || value < 0)) return
+                if (value !== book.chapter_count)
+                  onSave(book, { chapter_count: value })
               }}
-            />
-          </label>
-          <label className="shelf-field">
-            Chapter-count source URL
-            <input
-              type="url"
-              value={book.chapter_count_source || ''}
-              placeholder="Source URL"
-              onBlur={(event) => {
-                const value = event.target.value.trim() || null
-                if (value !== (book.chapter_count_source || null))
-                  onSave(book, { chapter_count_source: value })
-              }}
-            />
-          </label>
-          <label className="shelf-field">
-            Chapter count checked on
-            <input
-              type="date"
-              value={book.chapter_count_checked_at || ''}
-              onChange={(event) =>
-                onSave(book, { chapter_count_checked_at: event.target.value || null })
-              }
             />
           </label>
           {Number(book.chapter_count) > 0 && (
