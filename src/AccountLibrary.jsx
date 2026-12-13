@@ -105,15 +105,6 @@ function PersonalDetails({ book, onSave, onClose }) {
           <div className="research-links">
             <a
               href={`https://www.google.com/search?q=${encodeURIComponent(
-                `${book.book_title} ${book.book_author || ''} ${book.isbn13 || book.isbn || ''} chapter count`
-              )}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Search chapter count
-            </a>
-            <a
-              href={`https://www.google.com/search?q=${encodeURIComponent(
                 `${book.book_title} ${book.book_author || ''} ${book.isbn13 || book.isbn || ''} used book price`
               )}`}
               target="_blank"
