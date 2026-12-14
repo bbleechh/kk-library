@@ -4,27 +4,32 @@
 -- 47 selections have high metadata match confidence; Blonde Identity is medium
 -- confidence because Google Books returned The Blonde Identity by Ally Carter.
 -- Google supplied only thumbnail image variants. Review editions in the app.
--- The transaction aborts if a title is missing or if the mapping is not one-to-one.
-begin;
+-- Run the entire script as one statement. The block aborts if a title is missing
+-- or if the mapping is not one-to-one, without leaving a partial update.
+do $$
+declare
+  expected_count integer;
+  missing_count integer;
+  updated_count integer;
+begin
+  create temporary table kass_google_books_cover_updates (
+    book_title text not null,
+    book_author text not null,
+    candidate_title text not null,
+    candidate_author text not null,
+    candidate_isbn text not null,
+    selection_confidence text not null check (selection_confidence in ('high', 'medium')),
+    image_field text not null,
+    title_similarity numeric not null,
+    author_similarity numeric,
+    selection_score numeric not null,
+    cover_url text not null
+  ) on commit drop;
 
-create temporary table kass_google_books_cover_updates (
-  book_title text not null,
-  book_author text not null,
-  candidate_title text not null,
-  candidate_author text not null,
-  candidate_isbn text not null,
-  selection_confidence text not null check (selection_confidence in ('high', 'medium')),
-  image_field text not null,
-  title_similarity numeric not null,
-  author_similarity numeric,
-  selection_score numeric not null,
-  cover_url text not null
-) on commit drop;
-
-insert into kass_google_books_cover_updates (
-  book_title, book_author, candidate_title, candidate_author, candidate_isbn,
-  selection_confidence, image_field, title_similarity, author_similarity,
-  selection_score, cover_url
+  insert into kass_google_books_cover_updates (
+    book_title, book_author, candidate_title, candidate_author, candidate_isbn,
+    selection_confidence, image_field, title_similarity, author_similarity,
+    selection_score, cover_url
 ) values
   ('Shatter Me', 'Tahereh Mafi', 'Shatter Me (Shatter Me)', 'Tahereh Mafi', '9781780318684; 1780318685', 'high', 'thumbnail', 1.0, 1.0, 96.0, 'https://books.google.com/books/content?id=MuCiEAAAQBAJ&printsec=frontcover&img=1&zoom=1&source=gbs_api'),
   ('Unravel Me', 'Tahereh Mafi', 'Unravel Me', 'Tahereh Mafi', '1405291761; 9781405291767', 'high', 'thumbnail', 1.0, 1.0, 96.0, 'https://books.google.com/books/content?id=l6NYtAEACAAJ&printsec=frontcover&img=1&zoom=1&source=gbs_api'),
@@ -75,12 +80,6 @@ insert into kass_google_books_cover_updates (
   ('Midnight Sun', 'Stephenie Meyer', 'Midnight Sun', 'Stephenie Meyer', '9780316592253; 0316592250', 'high', 'thumbnail', 1.0, 1.0, 96.0, 'https://books.google.com/books/content?id=F6bgDwAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api'),
   ('An Ember in the Ashes', 'Sabaa Tahir', 'An Ember in the Ashes', 'Sabaa Tahir', '9781595148049; 1595148043', 'high', 'thumbnail', 1.0, 1.0, 96.0, 'https://books.google.com/books/content?id=v8RwDQAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api');
 
-do $$
-declare
-  expected_count integer;
-  missing_count integer;
-  updated_count integer;
-begin
   select count(*) into expected_count from pg_temp.kass_google_books_cover_updates;
 
   select count(*) into missing_count
@@ -109,5 +108,3 @@ begin
   end if;
 end;
 $$;
-
-commit;
