@@ -88,11 +88,12 @@ Google Books thumbnail URL; it does not download or copy the image into Git.
 
 To apply the selected Google Books covers to KK's original 48 records, run
 [`apply-kass-google-books-covers.sql`](.github/workflows/supabase/apply-kass-google-books-covers.sql)
-in the Supabase SQL Editor. It updates only `cover_url` in `kass_library`;
-it does not change Kat's library or the shared catalogue. The script aborts
-unless all 48 title/author pairs match exactly. Google returned thumbnail-size
-images for these books, and the selected cover may still be a different
-edition, so review the results in the app after applying.
+in the Supabase SQL Editor as one complete query; do not run selected parts
+separately. The single statement updates only `cover_url` in `kass_library`;
+it does not change Kat's library or the shared catalogue. It aborts unless all
+48 title/author pairs match exactly. Google returned thumbnail-size images for
+these books, and the selected cover may still be a different edition, so review
+the results in the app after applying.
 
 ## Book images and imports
 
