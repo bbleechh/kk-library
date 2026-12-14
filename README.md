@@ -95,6 +95,13 @@ it does not change Kat's library or the shared catalogue. It aborts unless all
 these books, and the selected cover may still be a different edition, so review
 the results in the app after applying.
 
+To apply Google Books cover selections to Kat's Goodreads-imported books, run
+[`apply-kats-google-books-covers.sql`](.github/workflows/supabase/apply-kats-google-books-covers.sql)
+in the Supabase SQL Editor as one complete query; do not run selected parts
+separately. It updates only `cover_url` for Kat's rows, matching each by
+`goodreads_row` plus title and author, and aborts unless all selected rows
+match. Low-confidence, missing, or rate-limited candidates are omitted.
+
 ## Book images and imports
 
 The Goodreads export import script maps the main worksheet's headers to the
