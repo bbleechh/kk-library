@@ -76,6 +76,24 @@ Settings → Secrets and variables → Actions → Variables. The publishable ke
 intended for frontend use; database access must be protected by Supabase Row
 Level Security policies.
 
+To enable cover lookup, enable the Google Books API in Google Cloud Console,
+create an API key, and restrict it to the Google Books API and the app's HTTP
+referrers (`https://bbleechh.github.io/*` and `http://localhost:5173/*` for
+local development). Set `VITE_GOOGLE_BOOKS_API_KEY` in `.env.local` for local
+use and as a repository Actions variable for GitHub Pages builds. This browser
+key is visible in the built app, so keep its API and referrer restrictions.
+In a book's details, choose **Find cover with Google Books**, review the
+matching results, and click **Use this cover**. The app stores the selected
+Google Books thumbnail URL; it does not download or copy the image into Git.
+
+To apply the selected Google Books covers to KK's original 48 records, run
+[`apply-kass-google-books-covers.sql`](.github/workflows/supabase/apply-kass-google-books-covers.sql)
+in the Supabase SQL Editor. It updates only `cover_url` in `kass_library`;
+it does not change Kat's library or the shared catalogue. The script aborts
+unless all 48 title/author pairs match exactly. Google returned thumbnail-size
+images for these books, and the selected cover may still be a different
+edition, so review the results in the app after applying.
+
 ## Book images and imports
 
 The Goodreads export import script maps the main worksheet's headers to the

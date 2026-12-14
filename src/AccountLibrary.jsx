@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from './supabaseClient'
 import { Cover } from './Library'
+import {
+  displayBookFormat,
+  getBookValueRange,
+  summarizeBookValues,
+} from './bookValues'
+import { findGoogleBooksCovers } from './googleBooks'
 import { LIBRARY_COLUMNS as COLUMNS, TABLE_BY_LIBRARY } from './librarySchema'
 import './Library.css'
 
@@ -31,6 +37,12 @@ function PersonalDetails({ book, onSave, onClose }) {
   const [chapter, setChapter] = useState('')
   const [pdfLink, setPdfLink] = useState(null)
   const [pdfError, setPdfError] = useState(null)
+  const [coverSearch, setCoverSearch] = useState({
+    loading: false,
+    results: [],
+    error: '',
+    message: '',
+  })
   const [estimate, setEstimate] = useState({
     minimum: book.estimated_value_min ?? '',
     maximum: book.estimated_value_max ?? '',
@@ -39,6 +51,33 @@ function PersonalDetails({ book, onSave, onClose }) {
   })
   const [estimateMessage, setEstimateMessage] = useState('')
   const chapterNotes = book.chapter_notes || {}
+  const googleBooksApiKey = import.meta.env.VITE_GOOGLE_BOOKS_API_KEY
+
+  async function searchGoogleBooks() {
+    setCoverSearch({ loading: true, results: [], error: '', message: '' })
+    try {
+      const results = await findGoogleBooksCovers(book, googleBooksApiKey)
+      setCoverSearch({
+        loading: false,
+        results,
+        error: results.length ? '' : 'No Google Books covers matched. Try adding an ISBN.',
+        message: '',
+      })
+    } catch (error) {
+      setCoverSearch({ loading: false, results: [], error: error.message, message: '' })
+    }
+  }
+
+  async function selectGoogleBooksCover(result) {
+    setCoverSearch((current) => ({ ...current, loading: true, error: '', message: '' }))
+    const saved = await onSave(book, { cover_url: result.thumbnail })
+    setCoverSearch({
+      loading: false,
+      results: [],
+      error: saved ? '' : 'Could not save this cover.',
+      message: saved ? 'Cover updated from Google Books.' : '',
+    })
+  }
 
   useEffect(() => {
     const onKey = (event) => event.key === 'Escape' && onClose()
@@ -60,6 +99,49 @@ function PersonalDetails({ book, onSave, onClose }) {
           <h2>{book.book_title}</h2>
           <p className="muted">{book.book_author || 'Unknown author'}</p>
           <p>{book.book_summary || <span className="muted">No summary available</span>}</p>
+          <div className="cover-lookup">
+            <button
+              type="button"
+              onClick={searchGoogleBooks}
+              disabled={coverSearch.loading || !googleBooksApiKey}
+            >
+              {!googleBooksApiKey
+                ? 'Google Books API key required'
+                : coverSearch.loading
+                  ? 'Searching...'
+                  : book.cover_url ? 'Find a different cover' : 'Find cover with Google Books'}
+            </button>
+            {!googleBooksApiKey && (
+              <p className="muted">
+                Add a restricted VITE_GOOGLE_BOOKS_API_KEY to local or GitHub Pages settings to enable cover lookup.
+              </p>
+            )}
+            {coverSearch.error && <p role="alert" className="form-error">{coverSearch.error}</p>}
+            {coverSearch.message && <p role="status" className="form-message">{coverSearch.message}</p>}
+            {coverSearch.results.length > 0 && (
+              <div className="cover-results" aria-label="Google Books cover results">
+                {coverSearch.results.map((result) => (
+                  <article className="cover-result" key={result.id}>
+                    <img src={result.thumbnail} alt="" loading="lazy" />
+                    <div>
+                      <strong>{result.title}</strong>
+                      {result.authors.length > 0 && (
+                        <span className="muted">{result.authors.join(', ')}</span>
+                      )}
+                      {result.publisher && <span className="muted">{result.publisher}</span>}
+                      <button
+                        type="button"
+                        onClick={() => selectGoogleBooksCover(result)}
+                        disabled={coverSearch.loading}
+                      >
+                        Use this cover
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
           {book.book_pdf_path && (
             <div className="shelf-field">
               <button
@@ -101,6 +183,36 @@ function PersonalDetails({ book, onSave, onClose }) {
             {book.format}
           </p>
           <div className="research-links">
+            {book.asin && (
+              <a
+                className="identifier-link"
+                href={`https://www.amazon.com/dp/${encodeURIComponent(book.asin)}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                View ASIN
+              </a>
+            )}
+            {book.isbn && (
+              <a
+                className="identifier-link"
+                href={`https://books.google.com/books?vid=ISBN${encodeURIComponent(book.isbn)}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                View ISBN
+              </a>
+            )}
+            {book.isbn13 && (
+              <a
+                className="identifier-link"
+                href={`https://books.google.com/books?vid=ISBN${encodeURIComponent(book.isbn13)}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                View ISBN-13
+              </a>
+            )}
             <a
               href={`https://www.google.com/search?q=${encodeURIComponent(
                 `${book.book_title} ${book.book_author || ''} ${book.isbn13 || book.isbn || ''} used book price`
@@ -174,13 +286,15 @@ function PersonalDetails({ book, onSave, onClose }) {
               )}
             </div>
           )}
-          {book.shelves?.length > 0 && (
+          {book.shelves?.filter((shelf) => shelf.toLocaleLowerCase() !== 'read').length > 0 && (
             <div className="chips">
-              {book.shelves.map((shelf) => (
+              {book.shelves
+                .filter((shelf) => shelf.toLocaleLowerCase() !== 'read')
+                .map((shelf) => (
                 <span className="chip" key={shelf}>
                   {shelf}
                 </span>
-              ))}
+                ))}
             </div>
           )}
           <div className="my-shelf">
@@ -252,9 +366,10 @@ function PersonalDetails({ book, onSave, onClose }) {
                     min="0"
                     step="0.01"
                     value={estimate.minimum}
-                    onChange={(event) =>
+                    onChange={(event) => {
+                      setEstimateMessage('')
                       setEstimate((current) => ({ ...current, minimum: event.target.value }))
-                    }
+                    }}
                   />
                 </label>
                 <label>
@@ -264,9 +379,10 @@ function PersonalDetails({ book, onSave, onClose }) {
                     min="0"
                     step="0.01"
                     value={estimate.maximum}
-                    onChange={(event) =>
+                    onChange={(event) => {
+                      setEstimateMessage('')
                       setEstimate((current) => ({ ...current, maximum: event.target.value }))
-                    }
+                    }}
                   />
                 </label>
               </div>
@@ -274,18 +390,20 @@ function PersonalDetails({ book, onSave, onClose }) {
                 type="url"
                 placeholder="Estimate source URL"
                 value={estimate.source}
-                onChange={(event) =>
+                onChange={(event) => {
+                  setEstimateMessage('')
                   setEstimate((current) => ({ ...current, source: event.target.value }))
-                }
+                }}
               />
               <label>
                 Checked on
                 <input
                   type="date"
                   value={estimate.checkedAt}
-                  onChange={(event) =>
+                  onChange={(event) => {
+                    setEstimateMessage('')
                     setEstimate((current) => ({ ...current, checkedAt: event.target.value }))
-                  }
+                  }}
                 />
               </label>
               <button
@@ -302,17 +420,22 @@ function PersonalDetails({ book, onSave, onClose }) {
                     return
                   }
                   setEstimateMessage('')
-                  await onSave(book, {
+                  const saved = await onSave(book, {
                     estimated_value_min: minimum,
                     estimated_value_max: maximum,
                     estimated_value_source: estimate.source.trim() || null,
                     estimated_value_checked_at: estimate.checkedAt || null,
                   })
+                  setEstimateMessage(saved ? 'Value range saved.' : '')
                 }}
               >
                 Save estimate
               </button>
-              {estimateMessage && <span role="alert">{estimateMessage}</span>}
+              {estimateMessage && (
+                <span role={estimateMessage === 'Value range saved.' ? 'status' : 'alert'}>
+                  {estimateMessage}
+                </span>
+              )}
             </div>
             <label className="shelf-field">
               My notes
@@ -427,30 +550,16 @@ function BookValues({ books, onSelect }) {
   const [shelf, setShelf] = useState('')
   const [status, setStatus] = useState('')
   const [groupBy, setGroupBy] = useState('format')
-  const formats = [...new Set(books.map((book) => book.format).filter(Boolean))].sort()
+  const formats = [...new Set(
+    books.map((book) => displayBookFormat(book.format)).filter(Boolean)
+  )].sort()
   const shelves = [...new Set(books.flatMap((book) => book.shelves || []))].sort()
   const filtered = books.filter((book) =>
-    (!format || book.format === format) &&
+    (!format || displayBookFormat(book.format) === format) &&
     (!shelf || (book.shelves || []).includes(shelf)) &&
     (!status || book.status === status)
   )
-  const groups = new Map()
-  for (const book of filtered) {
-    const labels = groupBy === 'shelf'
-      ? (book.shelves?.length ? book.shelves : ['No shelf'])
-      : [book[groupBy] || `No ${groupBy}`]
-    for (const label of labels) {
-      const group = groups.get(label) || { books: 0, valued: 0, minimum: 0, maximum: 0 }
-      group.books += 1
-      if (book.estimated_value_min !== null && book.estimated_value_min !== undefined &&
-          book.estimated_value_max !== null && book.estimated_value_max !== undefined) {
-        group.valued += 1
-        group.minimum += Number(book.estimated_value_min)
-        group.maximum += Number(book.estimated_value_max)
-      }
-      groups.set(label, group)
-    }
-  }
+  const { groups, total } = summarizeBookValues(filtered, groupBy)
   const formatMoney = (value) => `$${value.toFixed(2)}`
 
   return (
@@ -462,7 +571,9 @@ function BookValues({ books, onSelect }) {
       <div className="library-toolbar">
         <select value={format} onChange={(event) => setFormat(event.target.value)}>
           <option value="">All formats</option>
-          {formats.map((item) => <option value={item} key={item}>{item}</option>)}
+          {formats.map((item) => (
+            <option value={item} key={item}>{displayBookFormat(item)}</option>
+          ))}
         </select>
         <select value={shelf} onChange={(event) => setShelf(event.target.value)}>
           <option value="">All shelves</option>
@@ -481,14 +592,14 @@ function BookValues({ books, onSelect }) {
         </select>
       </div>
       <p className="muted">Matching books: {filtered.length}</p>
-      {groups.size === 0 ? (
+      {groups.length === 0 ? (
         <p className="muted">No books match these filters.</p>
       ) : (
         <div className="values-grid">
-          {[...groups.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([label, group]) => (
-            <article className="value-card" key={label}>
-              <h3>{label}</h3>
-              <p>{group.books} books · {group.valued} with complete estimates</p>
+          {groups.map((group) => (
+            <article className="value-card" key={group.label}>
+              <h3>{group.label}</h3>
+              <p>{group.books} books · {group.valued} with numeric values</p>
               <strong>
                 {group.valued
                   ? `${formatMoney(group.minimum)}–${formatMoney(group.maximum)}`
@@ -499,17 +610,25 @@ function BookValues({ books, onSelect }) {
         </div>
       )}
       <div className="value-book-list">
-        {filtered.map((book) => (
-          <button type="button" key={book.book_id} onClick={() => onSelect(book)}>
-            <span>{book.book_title}</span>
-            <span>
-              {book.estimated_value_min != null && book.estimated_value_max != null
-                ? `${formatMoney(Number(book.estimated_value_min))}–${formatMoney(Number(book.estimated_value_max))}`
-                : 'No estimate'}
-            </span>
-          </button>
-        ))}
+        {filtered.map((book) => {
+          const range = getBookValueRange(book)
+          return (
+            <button type="button" key={book.book_id} onClick={() => onSelect(book)}>
+              <span>{book.book_title}</span>
+              <span>
+                {range
+                  ? `${formatMoney(range.minimum)}–${formatMoney(range.maximum)}`
+                  : 'No estimate'}
+              </span>
+            </button>
+          )
+        })}
       </div>
+      <article className="value-card value-total">
+        <h3>Total estimated value range</h3>
+        <p>{total.valued} of {filtered.length} matching books have numeric values.</p>
+        <strong>{formatMoney(total.minimum)}–{formatMoney(total.maximum)}</strong>
+      </article>
     </section>
   )
 }
@@ -778,12 +897,13 @@ export default function AccountLibrary({ libraryKey, userId }) {
       setNotice(
         `Couldn't save this book${saveError ? `: ${saveError.message}` : ': no row was updated.'}`
       )
-      return
+      return false
     }
     setBooks((current) =>
       current.map((item) => (item.book_id === book.book_id ? data : item))
     )
     setSelected((current) => (current?.book_id === book.book_id ? data : current))
+    return true
   }
 
   const hasFilters = query || shelf || format || status || ratingMin
