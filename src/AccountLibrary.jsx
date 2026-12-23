@@ -8,6 +8,7 @@ import {
 } from './bookValues'
 import { findGoogleBooksCovers } from './googleBooks'
 import { LIBRARY_COLUMNS as COLUMNS, TABLE_BY_LIBRARY } from './librarySchema'
+import Bookshelf from './Bookshelf'
 import './Library.css'
 
 async function fetchTable(table) {
@@ -933,6 +934,13 @@ export default function AccountLibrary({ libraryKey, userId }) {
         </button>
         <button
           type="button"
+          className={section === 'bookshelf' ? 'active' : ''}
+          onClick={() => setSection('bookshelf')}
+        >
+          Bookshelf
+        </button>
+        <button
+          type="button"
           className={section === 'values' ? 'active' : ''}
           onClick={() => setSection('values')}
         >
@@ -1071,6 +1079,9 @@ export default function AccountLibrary({ libraryKey, userId }) {
       )}
       {section === 'values' && (
         <BookValues books={books} onSelect={setSelected} />
+      )}
+      {section === 'bookshelf' && (
+        <Bookshelf books={books} onOpenDetails={setSelected} />
       )}
       {section === 'releases' && (
         <UpcomingReleases key={userId} userId={userId} />
