@@ -28,13 +28,15 @@ function getSecureThumbnail(value) {
   }
 }
 
+const IMAGE_SIZE_PRIORITY = ['extraLarge', 'large', 'medium', 'small', 'thumbnail', 'smallThumbnail']
+
 export function mapGoogleBooksResponse(payload) {
   return (payload.items || [])
     .map((item) => {
       const info = item.volumeInfo || {}
-      const thumbnail = getSecureThumbnail(
-        info.imageLinks?.thumbnail || info.imageLinks?.smallThumbnail
-      )
+      const thumbnail = IMAGE_SIZE_PRIORITY
+        .map((size) => getSecureThumbnail(info.imageLinks?.[size]))
+        .find(Boolean)
       if (!thumbnail) return null
       return {
         id: item.id,

@@ -26,7 +26,10 @@ test('only secure Google-hosted thumbnail URLs are offered', () => {
         id: 'good',
         volumeInfo: {
           title: 'Book with cover',
-          imageLinks: { thumbnail: 'http://books.google.com/books/content?id=good' },
+          imageLinks: {
+            extraLarge: 'https://example.com/unsafe-cover.jpg',
+            thumbnail: 'http://books.google.com/books/content?id=good',
+          },
         },
       },
       {
@@ -40,6 +43,35 @@ test('only secure Google-hosted thumbnail URLs are offered', () => {
   })
   assert.equal(results.length, 1)
   assert.equal(results[0].thumbnail, 'https://books.google.com/books/content?id=good')
+})
+
+test('cover selection prefers the highest available Google Books image size and falls back', () => {
+  const results = mapGoogleBooksResponse({
+    items: [
+      {
+        id: 'best-quality',
+        volumeInfo: {
+          imageLinks: {
+            smallThumbnail: 'https://books.google.com/cover-small-thumbnail.jpg',
+            thumbnail: 'https://books.google.com/cover-thumbnail.jpg',
+            small: 'https://books.google.com/cover-small.jpg',
+            medium: 'https://books.google.com/cover-medium.jpg',
+            large: 'https://books.google.com/cover-large.jpg',
+            extraLarge: 'https://books.google.com/cover-extra-large.jpg',
+          },
+        },
+      },
+      {
+        id: 'fallback',
+        volumeInfo: {
+          imageLinks: { thumbnail: 'https://books.google.com/cover-thumbnail.jpg' },
+        },
+      },
+    ],
+  })
+
+  assert.equal(results[0].thumbnail, 'https://books.google.com/cover-extra-large.jpg')
+  assert.equal(results[1].thumbnail, 'https://books.google.com/cover-thumbnail.jpg')
 })
 
 test('lookup falls back from ISBN to title and returns only results with covers', async () => {
