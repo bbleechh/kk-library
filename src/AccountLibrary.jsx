@@ -7,6 +7,7 @@ import {
   summarizeBookValues,
 } from './bookValues'
 import { findGoogleBooksCovers } from './googleBooks'
+import { createCoverChange } from './coverChange'
 import { LIBRARY_COLUMNS as COLUMNS, TABLE_BY_LIBRARY } from './librarySchema'
 import Bookshelf from './Bookshelf'
 import './Library.css'
@@ -44,6 +45,7 @@ function PersonalDetails({ book, onSave, onClose }) {
     error: '',
     message: '',
   })
+  const [coverUndo, setCoverUndo] = useState(null)
   const [estimate, setEstimate] = useState({
     minimum: book.estimated_value_min ?? '',
     maximum: book.estimated_value_max ?? '',
@@ -71,12 +73,27 @@ function PersonalDetails({ book, onSave, onClose }) {
 
   async function selectGoogleBooksCover(result) {
     setCoverSearch((current) => ({ ...current, loading: true, error: '', message: '' }))
-    const saved = await onSave(book, { cover_url: result.thumbnail })
+    const coverChange = createCoverChange(book, result.thumbnail)
+    const saved = await onSave(book, coverChange.changes)
+    setCoverUndo(saved ? coverChange.undo : null)
     setCoverSearch({
       loading: false,
       results: [],
       error: saved ? '' : 'Could not save this cover.',
       message: saved ? 'Cover updated from Google Books.' : '',
+    })
+  }
+
+  async function undoGoogleBooksCover() {
+    if (!coverUndo) return
+    setCoverSearch((current) => ({ ...current, loading: true, error: '', message: '' }))
+    const saved = await onSave(book, coverUndo)
+    if (saved) setCoverUndo(null)
+    setCoverSearch({
+      loading: false,
+      results: [],
+      error: saved ? '' : 'Could not restore the previous cover.',
+      message: saved ? 'Previous cover restored.' : '',
     })
   }
 
@@ -119,6 +136,15 @@ function PersonalDetails({ book, onSave, onClose }) {
             )}
             {coverSearch.error && <p role="alert" className="form-error">{coverSearch.error}</p>}
             {coverSearch.message && <p role="status" className="form-message">{coverSearch.message}</p>}
+            {coverUndo && (
+              <button
+                type="button"
+                onClick={undoGoogleBooksCover}
+                disabled={coverSearch.loading}
+              >
+                Undo cover change
+              </button>
+            )}
             {coverSearch.results.length > 0 && (
               <div className="cover-results" aria-label="Google Books cover results">
                 {coverSearch.results.map((result) => (
@@ -1068,13 +1094,6 @@ export default function AccountLibrary({ libraryKey, userId }) {
           ))}
         </div>
       )}
-      {selected && (
-        <PersonalDetails
-          book={selected}
-          onSave={saveBook}
-          onClose={() => setSelected(null)}
-        />
-      )}
         </>
       )}
       {section === 'values' && (
@@ -1085,6 +1104,13 @@ export default function AccountLibrary({ libraryKey, userId }) {
       )}
       {section === 'releases' && (
         <UpcomingReleases key={userId} userId={userId} />
+      )}
+      {selected && (
+        <PersonalDetails
+          book={selected}
+          onSave={saveBook}
+          onClose={() => setSelected(null)}
+        />
       )}
     </div>
   )

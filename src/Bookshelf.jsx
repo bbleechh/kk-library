@@ -74,6 +74,13 @@ function BookOpening({ book, onClose, onOpenDetails }) {
               {book.shelves?.length > 0 && (
                 <p className="book-page-shelves">{book.shelves.join(' · ')}</p>
               )}
+              <button
+                type="button"
+                className="book-opening-details"
+                onClick={() => onOpenDetails(book)}
+              >
+                Edit all book details
+              </button>
             </article>
             <article className="book-page book-page-right">
               <p className="book-page-eyebrow">The story</p>
@@ -86,13 +93,6 @@ function BookOpening({ book, onClose, onOpenDetails }) {
                 <p>{book.book_notes || 'No personal notes yet.'}</p>
               </div>
               <p className="book-page-value">Estimated value: {valueRange}</p>
-              <button
-                type="button"
-                className="book-opening-details"
-                onClick={() => onOpenDetails(book)}
-              >
-                Open full book details
-              </button>
             </article>
           </div>
           <div

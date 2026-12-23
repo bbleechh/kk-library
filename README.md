@@ -104,6 +104,46 @@ match. Low-confidence, missing, or rate-limited candidates are omitted.
 
 ## Book images and imports
 
+### Kass Goodreads import
+
+The generated SQL at
+[`import-kass-goodreads-p2-to-p7.sql`](.github/workflows/supabase/import-kass-goodreads-p2-to-p7.sql)
+contains the reviewed partial values from the provided 546-row export; the
+source CSV and review text are not committed. The
+[`kass-goodreads-excluded-records.csv`](data/kass-goodreads-excluded-records.csv)
+manifest lists all 89 omitted source rows with their raw title and the title
+validation reason; it contains no review text. To regenerate the SQL and
+manifest locally, run:
+
+```sh
+node tools/generate-kass-goodreads-import.mjs "path/to/kass_goodreads_p2_to_p7_with_original_title.csv"
+```
+
+Replace `KASS_ACCOUNT_EMAIL` in the SQL with Kass's exact existing Supabase Auth
+email. Run the entire script after the base schema, library schema, and owner
+assignment scripts. It aborts unless that email resolves to exactly one Auth
+user assigned to `kass`, and all 48 original Kass seed books are present exactly
+once. Matching Goodreads records merge only missing bibliographic fields into
+existing rows; personal status, dates, ratings, shelves, notes, and values are
+preserved. Distinct editions remain separate rows keyed by their source row
+number, and reruns do not overwrite an existing Goodreads row.
+
+The import uses the existing `kass_library` table because it is the app's
+account-scoped edition/library model and already stores Goodreads identifiers,
+formats, publication dates, and personal reading state under row-level
+security. A conventional normalized `books` + `user_books` model would help
+deduplicate a shared catalogue, but it lacks the current per-user edition
+metadata and would require a broader schema migration. This import therefore
+does not touch the shared catalogue or Kat's library. Only values that pass
+strict field validation are included: ISBN checksums, numeric pages/ratings,
+complete dates, known formats, and trustworthy titles/authors. It does not
+coerce year-only publication dates; `date_pub` comes only from a complete
+`Date Pub (ed.)` value. Goodreads review text, series, rating counts, ownership
+counts, and fields not represented by the current schema are omitted; nonnumeric
+Goodreads `My Rating` labels are not converted to numeric ratings. Read status
+for new records is derived only from a valid read date/read count or a valid
+start date.
+
 The Goodreads export import script maps the main worksheet's headers to the
 same semantic fields in `kats_library`: title, author, ISBN/ISBN-13, ASIN,
 pages, average rating, publication date, shelves, started/read/added dates,
