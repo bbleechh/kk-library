@@ -165,6 +165,7 @@ html body #root {
   padding: 16px;
   z-index: 50;
 }
+.personal-details-overlay { z-index: 70; }
 .modal {
   background: #1f2028;
   color: #eee;
@@ -397,10 +398,11 @@ html body #root {
 .book-page-notes { margin-top: 24px; padding-top: 18px; border-top: 1px solid rgba(87,61,32,.2); }
 .book-page-value { margin-top: 22px; color: #705b43; font-size: 13px; font-weight: 700; }
 .book-opening-details {
-  margin-top: 6px;
+  margin-top: 14px;
   border-color: rgba(87,61,32,.38);
   color: #31291e;
   background: rgba(255,255,255,.5);
+  font-weight: 700;
 }
 .book-opening-cover {
   position: absolute;
@@ -412,6 +414,7 @@ html body #root {
   transform-origin: left center;
   transform-style: preserve-3d;
   animation: book-cover-open .95s .12s cubic-bezier(.2,.72,.24,1) both;
+  pointer-events: none;
 }
 .book-opening-cover-front,
 .book-opening-cover-inside {
@@ -449,7 +452,11 @@ html body #root {
 @keyframes book-overlay-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes book-dialog-in { from { opacity: 0; transform: translateY(18px) scale(.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @keyframes page-settle { from { transform: rotateX(7deg) scale(.98); } to { transform: rotateX(0) scale(1); } }
-@keyframes book-cover-open { from { transform: rotateY(0); } to { transform: rotateY(-158deg); } }
+@keyframes book-cover-open {
+  0% { opacity: 1; transform: rotateY(0); }
+  82% { opacity: 1; transform: rotateY(-158deg); }
+  100% { opacity: 0; transform: rotateY(-158deg); }
+}
 
 @media (max-width: 700px) {
   .book-opening-overlay { padding: 12px; }
@@ -465,7 +472,7 @@ html body #root {
   .book-opening-dialog,
   .book-opening-pages,
   .book-opening-cover { animation: none; }
-  .book-opening-cover { transform: rotateY(-158deg); }
+  .book-opening-cover { opacity: 0; transform: rotateY(-158deg); }
   .bookshelf-spine { transition: none; }
 }
 
