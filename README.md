@@ -130,6 +130,10 @@ filters by format, shelf, and reading status and sums the complete saved ranges
 by format, shelf, or status. Estimates are edition- and condition-dependent,
 so no unsupported market values or chapter counts are prefilled.
 
+The **Bookshelf** tab displays personal library entries as clickable spines,
+using each cover image as a subtle texture when available. Opening a spine
+animates a book into a two-page view with the book's library details and notes.
+
 The **Upcoming releases** tab stores a user's expected books, including order
 date, retailer, release date, special-edition flag, ISBN, and notes. These
 records live in a separate table with per-user row-level security.
