@@ -77,7 +77,10 @@ function BookOpening({ book, onClose, onOpenDetails }) {
               <button
                 type="button"
                 className="book-opening-details"
-                onClick={() => onOpenDetails(book)}
+                onClick={() => {
+                  onClose()
+                  onOpenDetails(book)
+                }}
               >
                 Edit all book details
               </button>
@@ -173,10 +176,7 @@ export default function Bookshelf({ books, onOpenDetails }) {
         <BookOpening
           book={openedBook}
           onClose={() => setOpenedBook(null)}
-          onOpenDetails={(book) => {
-            setOpenedBook(null)
-            onOpenDetails(book)
-          }}
+          onOpenDetails={onOpenDetails}
         />
       )}
     </section>
